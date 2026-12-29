@@ -24,6 +24,7 @@ const srv=http.createServer(async(q,r)=>{let b='';for await(const c of q)b+=c;co
   if(p.endsWith('/999/media_publish')){W.pub++;const d=JSON.parse(b);const id='7'+W.pub;W.media.unshift({id,caption:W.containers[d.creation_id].caption,media_product_type:'REELS',permalink:'https://instagram.com/reel/'+id,timestamp:iso(Date.now())});return j({id})}
   if(p.endsWith('/999/media'))return j({data:W.media.map(m=>({...m,comments_count:0}))});
   if(/\/5\d+$/.test(p))return j({status_code:W.status,status:W.status==='ERROR'?'Error: format':''});
+  if(p.endsWith('/999/content_publishing_limit'))return W.permErr?j({error:W.permErr},400):j({data:[{quota_usage:0}]});
   if(p.endsWith('/insights'))return W.insErr?j({error:W.insErr},400):j({data:[['views',120],['reach',90],['likes',9],['comments',3],['saved',4],['shares',5],['ig_reels_avg_watch_time',6400]].map(([name,value])=>({name,values:[{value}]}))});
   if(p.endsWith('/999')&&f.startsWith('business_discovery')){if(W.rivErr)return j({error:W.rivErr},400);const n=/username\(([^)]+)\)/.exec(f)[1];if(n==='yoq')return j({error:{code:110,message:'not found'}},400);return j({business_discovery:{followers_count:1000,media_count:9,media:{data:[{caption:'a',like_count:5,comments_count:1,timestamp:iso(Date.now()),permalink:'x'},{caption:'b',like_count:50,comments_count:9,timestamp:iso(Date.now()),permalink:'y'}]}}})}
   if(p.endsWith('/999'))return j({followers_count:33,media_count:2});
@@ -83,4 +84,11 @@ W.rivErr={code:10,message:'perm'};await db.prepare('DELETE FROM rivals').run();o
 W.insErr={code:10,message:'perm'};await db.prepare('UPDATE stats SET updated_at=0').run();o=await run();assert.equal(o.error,undefined);assert.ok((await st()).warn.some(x=>/Statistika/.test(x)));
 W.calls=[];await run();assert.ok(W.calls.length<=40,'calls '+W.calls.length);
 console.log("REELS TESTLARI OK, joylandi:",W.pub);
+{ // yangi token: raqobatchilar kuzatuvi kutmaydi, joylash ruxsati qayta tekshiriladi
+  const lim=()=>W.calls.filter(x=>x.endsWith('/content_publishing_limit')).length, riv=async()=>(await db.prepare('SELECT COUNT(*) n FROM rivals').first()).n;
+  W.insErr=W.rivErr=null;const l0=lim();await run();assert.equal(await riv(),0,'eski token: bir kun kutadi');assert.equal(lim(),l0,'ruxsat bir marta tekshiriladi');
+  await db.prepare("UPDATE settings SET value='eski' WHERE key IN ('rivals_seed','pub_seed')").run();
+  W.permErr={code:10,message:'perm'};o=await run();assert.equal(o.error,undefined);assert.equal(await riv(),1);assert.ok((await st()).warn.some(x=>/Joylash ruxsati/.test(x)));
+  W.permErr=null;await run();assert.ok(!(await st()).warn.some(x=>/Joylash ruxsati|Raqobatchilar/.test(x)));assert.equal(lim(),l0+2);await run();assert.equal(lim(),l0+2);
+}
 if(process.env.HOLD){W.insErr=W.rivErr=null;W.queue=[Q('claude-skill-5',{topic:"Claude uchun 5 ta bepul skill",caption:"Claude'ga shu 5 ta skillni qo'shing.\n\nIzohga SKILL deb yozing, ro'yxatni DM'ga yuboraman.\n\n#suniyintellekt #claude #ai #texnologiya #uzbekistan"}),Q('reel-8')];await db.prepare("UPDATE settings SET value='' WHERE key LIKE '%error' OR key='rivals_off'").run();await run();await A('/api/post',{id:'reel-8',action:'approve'});await run();setTimeout(()=>{},9e6)}else{await mf.dispose();srv.close()}

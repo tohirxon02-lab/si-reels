@@ -485,10 +485,18 @@ async function statsStep(env, token, s, now) {
   return calls;
 }
 
+/** Har yangi tokenda bir marta: Reels joylash ruxsati bormi? Yo'q bo'lsa, panel joylash vaqtidan oldin ogohlantiradi. */
+async function permStep(env, token, s) {
+  if (s.pub_seed === s.token_seed) return 0;
+  await ig(env, token, 'GET', `${s.me_id}/content_publishing_limit`, { query: { fields: 'quota_usage' } });
+  await setSettings(env.DB, { pub_seed: s.token_seed });
+  return 1;
+}
+
 async function rivalStep(env, token, s, now) {
   const db = env.DB;
   const list = String(s.rivals).split(',').map((x) => x.trim().toLowerCase()).filter((x) => /^[a-z0-9._]{1,30}$/.test(x)).slice(0, 25);
-  if (!list.length || now < Number(s.rivals_off || 0)) return 0;
+  if (!list.length || (now < Number(s.rivals_off || 0) && s.rivals_seed === s.token_seed)) return 0; // yangi token kelsa, kutmaymiz
   const done = new Set((await db.prepare('SELECT username FROM rivals WHERE day=?1').bind(dayOf(now)).all()).results.map((r) => r.username));
   const u = list.find((x) => !done.has(x));
   if (!u) return 0;
@@ -499,7 +507,7 @@ async function rivalStep(env, token, s, now) {
     if (s.rivals_error) await setSettings(db, { rivals_error: '' });
   } catch (err) {
     if (err.code !== 110) { // 110: akkaunt topilmadi. Boshqasi: ruxsat yo'q, bir kun kutamiz
-      await setSettings(db, { rivals_off: now + DAY, rivals_error: err.message });
+      await setSettings(db, { rivals_off: now + DAY, rivals_seed: s.token_seed, rivals_error: err.message });
       return 1;
     }
   }
@@ -525,6 +533,7 @@ async function reelsJobs(env, token, s, now) {
     }
   };
   if (minute % 5 === 0 || env.FORCE_JOBS) { calls++; await step('queue_error', () => importQueue(env, now)); }
+  if (minute % 5 === 2 || env.FORCE_JOBS) await step('perm_error', () => permStep(env, token, s));
   if (s.pub_paused !== '1') await step('pub_error', () => publishStep(env, token, s, now));
   if (minute % 10 === 4 || env.FORCE_JOBS) await step('stats_error', () => statsStep(env, token, s, now));
   else if (minute % 2 === 1) await step('rival_step_error', () => rivalStep(env, token, s, now));
@@ -551,7 +560,7 @@ async function report(env) {
   ]);
   return {
     account: s.me_name, now: new Date(Date.now() + TZ).toISOString().replace('Z', '+05:00'), slots: s.slots, days: s.days,
-    errors: { bot: s.last_error || '', queue: s.queue_error || '', publish: s.pub_error || '', stats: s.stats_error || '', rivals: s.rivals_error || '' },
+    errors: { bot: s.last_error || '', queue: s.queue_error || '', publish: s.pub_error || s.perm_error || '', stats: s.stats_error || '', rivals: s.rivals_error || '' },
     followers: acct.results, reels: (await reelStats(db)).map(({ id, ...r }) => ({ ...r, ts: new Date(r.ts + TZ).toISOString().slice(0, 16) })),
     queue: posts.results.map((p) => ({ ...p, slot: p.slot ? new Date(p.slot + TZ).toISOString().slice(0, 16) : '' })),
     rivals: rivals.results.map((r) => ({ ...r, top: JSON.parse(r.top || '[]') })),
@@ -672,7 +681,7 @@ async function state(env) {
     reels: reels.results, log: log.results, stats: stats.results[0],
     posts: (await db.prepare("SELECT id, caption, link, keywords, dm, topic, slot, status, error FROM posts WHERE status NOT IN ('rejected','published') ORDER BY slot").all()).results,
     perf: await reelStats(db), followers: (await db.prepare('SELECT day, followers FROM acct ORDER BY day DESC LIMIT 8').all()).results,
-    report: `${ORIGIN}/r/${s.report_key}`, warn: [s.queue_error && 'Navbat: ' + s.queue_error, s.pub_error && 'Joylash: ' + s.pub_error, s.stats_error && 'Statistika: ' + s.stats_error, s.rivals_error && 'Raqobatchilar: ' + s.rivals_error].filter(Boolean),
+    report: `${ORIGIN}/r/${s.report_key}`, warn: [s.queue_error && 'Navbat: ' + s.queue_error, s.perm_error && "Joylash ruxsati yo'q: " + s.perm_error, s.pub_error && 'Joylash: ' + s.pub_error, s.stats_error && 'Statistika: ' + s.stats_error, s.rivals_error && 'Raqobatchilar: ' + s.rivals_error].filter(Boolean),
   };
 }
 
