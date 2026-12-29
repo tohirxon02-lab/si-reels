@@ -46,7 +46,11 @@ await run();await run();assert.equal(Object.keys(W.containers).length,0);assert.
 assert.equal((await A('/api/post',{id:'reel-1',action:'approve',caption:'#a #b #c #d #e #f'})).s,400);assert.equal((await A('/api/post',{id:'reel-1',action:'approve',caption:''})).s,400);
 assert.equal((await A('/api/post',{id:'reel-1',action:'approve',slot:'2020-01-01T10:00'})).s,400);assert.equal((await A('/api/post',{id:'yoq',action:'approve'})).s,404);
 assert.equal((await fetch(O+'/api/post',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status,401);
-let r=await A('/api/post',{id:'reel-1',action:'approve',caption:'Yangi matn #ai',link:'t.me/shoolimxonovSI/10',keywords:'skill'});assert.equal(r.s,200,JSON.stringify(r.d));assert.ok(r.d.slot>Date.now());
+// qoralama matni yangilanadi, videosi almashmaydi; linksiz DM qabul qilinmaydi
+W.queue=[Q('reel-1',{dm:'Yangi: {link}'})];await run();assert.equal((await post('reel-1')).dm,'Yangi: {link}');
+W.queue=[Q('reel-1',{dm:'Boshqa {link}',video:`${RAW}/${'b'.repeat(40)}/videos/reel-1.mp4`})];await run();assert.equal((await post('reel-1')).dm,'Yangi: {link}');
+assert.equal((await A('/api/post',{id:'reel-1',action:'approve',dm:'linksiz'})).s,400);
+let r=await A('/api/post',{id:'reel-1',action:'approve',caption:'Yangi matn #ai',link:'t.me/shoolimxonovSI/10',keywords:'skill',dm:'Mana: {link}'});assert.equal(r.s,200,JSON.stringify(r.d));W.queue=[Q('reel-1',{caption:'KECH #x'})];await run();assert.equal((await post('reel-1')).caption,'Yangi matn #ai','tasdiqlangan matn o\'zgarmasin');assert.ok(r.d.slot>Date.now());
 assert.equal((await A('/api/post',{id:'reel-1',action:'approve'})).s,400,'ikki marta tasdiqlash');
 await run();assert.equal(Object.keys(W.containers).length,0,'vaqti kelmagan');
 // ochiq video + Range
@@ -58,7 +62,7 @@ await setSlot('reel-1',Date.now()+5*6e4);await Promise.all([run(),run(),run()]);
 const c=W.containers['50'];assert.equal(c.media_type,'REELS');assert.equal(c.video_url,'https://si-comment-dm.shoolimxonov.workers.dev/v/reel-1.mp4');assert.equal(c.caption,'Yangi matn #ai');
 await run();assert.equal(W.pub,0);W.status='FINISHED';await run();assert.equal(W.pub,0,'vaqtidan oldin chiqmasin');
 await setSlot('reel-1',Date.now()-1000);await Promise.all([run(),run(),run()]);await run();assert.equal(W.pub,1,'bir marta');
-const stt=async(id)=>(await db.prepare('SELECT status FROM posts WHERE id=?1').bind(id).first()).status;assert.equal(await stt('reel-1'),'published');assert.ok(!(await post('reel-1')));let rule=await db.prepare("SELECT * FROM rules WHERE media_id='71'").first();assert.equal(rule.link,'https://t.me/shoolimxonovSI/10');assert.equal(rule.keywords,'skill');assert.equal(rule.enabled,1);
+const stt=async(id)=>(await db.prepare('SELECT status FROM posts WHERE id=?1').bind(id).first()).status;assert.equal(await stt('reel-1'),'published');assert.ok(!(await post('reel-1')));let rule=await db.prepare("SELECT * FROM rules WHERE media_id='71'").first();assert.equal(rule.link,'https://t.me/shoolimxonovSI/10');assert.equal(rule.keywords,'skill');assert.equal(rule.enabled,1);assert.equal(rule.dm,'Mana: {link}');
 assert.equal((await A('/api/post',{id:'reel-1',action:'cancel'})).s,400);
 // xatolar: vaqtinchalik, doimiy, ERROR, token
 const go=async(id)=>{W.queue=[...W.queue,Q(id)];await run();await A('/api/post',{id,action:'approve'});await setSlot(id,Date.now()-1000)};

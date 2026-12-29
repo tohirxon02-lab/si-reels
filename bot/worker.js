@@ -378,8 +378,10 @@ async function importQueue(env, now) {
   if (!Array.isArray(items)) return;
   const ok = items.slice(-20).filter((x) => x && /^[a-z0-9-]{3,60}$/.test(x.id) && ASSET.test(x.video) && typeof x.caption === 'string');
   if (!ok.length) return;
-  await env.DB.batch(ok.map((x) => env.DB.prepare(`INSERT OR IGNORE INTO posts
-    (id, video, caption, link, keywords, dm, topic, slot, status, created_at, updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,'draft',?9,?9)`)
+  await env.DB.batch(ok.map((x) => env.DB.prepare(`INSERT INTO posts
+    (id, video, caption, link, keywords, dm, topic, slot, status, created_at, updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,'draft',?9,?9)
+    ON CONFLICT(id) DO UPDATE SET caption=?3, link=?4, keywords=?5, dm=?6, topic=?7, updated_at=?9
+    WHERE status='draft' AND video=?2 AND (caption<>?3 OR link<>?4 OR keywords<>?5 OR dm<>?6 OR topic<>?7)`)
     .bind(x.id, x.video, x.caption.slice(0, 2200), cleanUrl(x.link) || '', String(x.keywords || '').slice(0, 300), String(x.dm || '').slice(0, 900),
       String(x.topic || '').slice(0, 120), Date.parse(x.slot) || 0, now)));
 }
@@ -573,7 +575,8 @@ async function postAction(env, b) {
   const link = cleanUrl(b.link ?? p.link);
   if (link === null) return json({ error: "Link noto'g'ri." }, 400);
   const keywords = String(b.keywords ?? p.keywords).trim().slice(0, 300);
-  const err = checkDm(p.dm || s.dm, link, s.channel);
+  const dm = String(b.dm ?? p.dm).replace(/\r/g, '').trim();
+  const err = checkDm(dm || s.dm, link, s.channel);
   if (err) return json({ error: err }, 400);
   const now = Date.now();
   let slot = b.slot ? Date.parse(`${b.slot}:00+05:00`) : p.slot;
@@ -582,7 +585,7 @@ async function postAction(env, b) {
     const taken = (await db.prepare("SELECT slot FROM posts WHERE status IN ('approved','creating','processing','publishing')").all()).results.map((x) => x.slot);
     slot = nextSlot(s.slots, s.days, now, taken);
   }
-  await setPost(db, p.id, { status: 'approved', caption, link, keywords, slot, error: '', tries: 0, container_id: '' });
+  await setPost(db, p.id, { status: 'approved', caption, link, keywords, dm, slot, error: '', tries: 0, container_id: '' });
   return json({ ok: true, slot });
 }
 
@@ -667,7 +670,7 @@ async function state(env) {
     settings: Object.fromEntries(Object.keys(DEFAULTS).map((k) => [k, s[k]])),
     account: s.me_name || '', last_run: Number(s.last_run || 0), last_error: s.last_error || '',
     reels: reels.results, log: log.results, stats: stats.results[0],
-    posts: (await db.prepare("SELECT id, caption, link, keywords, topic, slot, status, error FROM posts WHERE status NOT IN ('rejected','published') ORDER BY slot").all()).results,
+    posts: (await db.prepare("SELECT id, caption, link, keywords, dm, topic, slot, status, error FROM posts WHERE status NOT IN ('rejected','published') ORDER BY slot").all()).results,
     perf: await reelStats(db), followers: (await db.prepare('SELECT day, followers FROM acct ORDER BY day DESC LIMIT 8').all()).results,
     report: `${ORIGIN}/r/${s.report_key}`, warn: [s.queue_error && 'Navbat: ' + s.queue_error, s.pub_error && 'Joylash: ' + s.pub_error, s.stats_error && 'Statistika: ' + s.stats_error, s.rivals_error && 'Raqobatchilar: ' + s.rivals_error].filter(Boolean),
   };
@@ -920,19 +923,19 @@ const PANEL = shell(`
     S.posts.forEach(function(p){
       var edit=p.status==='draft'||p.status==='failed', msg=el('span',{role:'status'}),
         cap=el('textarea',{value:p.caption,rows:8,disabled:!edit}), link=el('input',{value:p.link,placeholder:S.settings.channel,disabled:!edit}),
-        kw=el('input',{value:p.keywords,placeholder:S.settings.keywords,disabled:!edit}), slot=el('input',{type:'datetime-local',value:loc(p.slot),disabled:!edit}), btns=el('div',{class:'row'});
+        kw=el('input',{value:p.keywords,placeholder:S.settings.keywords,disabled:!edit}), dm=el('textarea',{value:p.dm,rows:8,placeholder:S.settings.dm,disabled:!edit}), slot=el('input',{type:'datetime-local',value:loc(p.slot),disabled:!edit}), btns=el('div',{class:'row'});
       function go(a,x){x=x||{};x.id=p.id;x.action=a;btns.querySelectorAll('button').forEach(function(b){b.disabled=true});
         api('/api/post',x).then(function(){return load(false,true)}).catch(function(e){note(msg,0,e.message);btns.querySelectorAll('button').forEach(function(b){b.disabled=false})})}
       if(edit){
         var ok=el('button',{class:'p',type:'button',text:'Tasdiqlash'}), no=el('button',{type:'button',text:'Rad etish'}), why=el('input',{placeholder:"Nimasi yoqmadi? (ixtiyoriy)"});
-        ok.onclick=function(){go('approve',{caption:cap.value,link:link.value,keywords:kw.value,slot:slot.value})};
+        ok.onclick=function(){go('approve',{caption:cap.value,link:link.value,keywords:kw.value,dm:dm.value,slot:slot.value})};
         no.onclick=function(){if(!why.isConnected){btns.before(why);why.focus();no.textContent='Rad etishni tasdiqlash';return}go('reject',{note:why.value})};
         btns.append(ok,no);
       }else if(p.status==='approved'||p.status==='processing'){var c=el('button',{type:'button',text:'Bekor qilish'});c.onclick=function(){go('cancel')};btns.append(c)}
       var st={draft:'Tasdig\u2018ingiz kutilmoqda',failed:'Joylanmadi: '+p.error,approved:'Tasdiqlandi. Joylanadi: '+when(p.slot),creating:'Instagram\u2018ga yuklanmoqda',processing:'Tayyorlanmoqda. Joylanadi: '+when(p.slot),publishing:'Joylanmoqda',published:'Joylandi'}[p.status];
       P.append(el('div',{class:'post'},[el('video',{src:'/v/'+p.id+'.mp4',controls:true,preload:'metadata',playsInline:true}),el('div',{class:'b'},[
         el('p',{text:p.topic||p.id}),el('p',{class:p.status==='failed'?'err':'mut',text:st}),
-        el('label',{},[document.createTextNode('Caption'),cap]),el('label',{},[document.createTextNode('DM linki'),link]),el('label',{},[document.createTextNode("Kalit so'zlar"),kw]),
+        el('label',{},[document.createTextNode('Caption'),cap]),el('label',{},[document.createTextNode('DM linki'),link]),el('label',{},[document.createTextNode("Kalit so'zlar"),kw]),el('label',{},[document.createTextNode('DM matni'),dm,el('span',{class:'mut',text:"{link} o'rniga DM linki qo'yiladi."})]),
         el('label',{},[document.createTextNode("Joylash vaqti (bo'sh bo'lsa, eng yaqin bo'sh vaqt)"),slot]),btns,msg])]));
     });
   }
@@ -945,7 +948,7 @@ const PANEL = shell(`
     S.perf.slice(0,12).forEach(function(r){T.append(el('tr',{},[(r.topic||r.caption||'Reels').slice(0,60),n(r.views),n(r.reach),n(r.shares),n(r.saved),n(r.comments),r.watch_ms?(r.watch_ms/1000).toFixed(1)+' s':'\u2013',n(r.dm)].map(function(x){return el('td',{text:x})})))});
   }
   function form(){var f=$('gen').elements,s=S.settings;['channel','keywords','dm','replies','slots','rivals'].forEach(function(k){f[k].value=s[k]});f.reply_on.checked=s.reply_on==='1'}
-  function sig(d){return d.posts.map(function(p){return p.id+p.status}).join()}
+  function sig(d){return d.posts.map(function(p){return p.id+p.status+p.caption+p.link+p.keywords+p.dm}).join()}
   function load(full,force){return api('/api/state').then(function(d){var n=S&&S.reels.length,q=S&&sig(S);S=d;status();perf();if(full||force||q!==sig(d))posts();if(full||n!==d.reels.length)reels();if(full)form()})}
   $('gen').addEventListener('submit',function(ev){ev.preventDefault();var f=this.elements;
     api('/api/settings',{channel:f.channel.value,keywords:f.keywords.value,dm:f.dm.value,replies:f.replies.value,slots:f.slots.value,rivals:f.rivals.value,reply_on:f.reply_on.checked}).then(function(){note($('genm'),1,'Saqlandi');return load()},function(e){note($('genm'),0,e.message)})});

@@ -1,8 +1,8 @@
 {
  "topic": "SI sizga savol bersin",
- "caption": "SI'dan umumiy javob olyapsizmi? So'rovingiz oxiriga bitta gap qo'shing: avval menga savollar ber, keyin yoz.\n\nShunda u byudjetingiz, shahringiz va mijozlaringizni so'raydi. Javob ham aynan sizga mos chiqadi.\n\nTayyor prompt uchun izohga PROMPT deb yozing.\n\nOvoz: elevenlabs.io\n\n#suniyintellekt #prompt #claude #chatgpt #biznes",
+ "caption": "SI'dan umumiy javob olyapsizmi? So'rovingiz oxiriga bitta gap qo'shing: avval menga savollar ber, keyin yoz.\n\nShunda u byudjetingiz, shahringiz va mijozlaringizni so'raydi. Javob ham aynan sizga mos chiqadi.\n\n4 ta tayyor prompt kerakmi? Izohga PROMPT deb yozing, linkini yuboraman.\n\nOvoz: elevenlabs.io\n\n#suniyintellekt #prompt #claude #chatgpt #biznes",
  "link": "https://t.me/shoolimxonovSI",
  "keywords": "prompt, промпт",
- "dm": "Mana tayyor prompt. So'rovingiz oxiriga qo'shing:\n\nBefore you write anything, ask me up to 5 short questions about my goal, budget, audience and limits. Ask them one at a time. When you have enough, write the final answer for my exact situation.\n\nYana foydali SI usullari kanalda:\n{link}",
+ "dm": "Va'da qilingan 4 ta tayyor prompt: universal, biznes reja, o'qish va rezyume. Nusxalab olsangiz bo'ladi:\n{link}\n\nKanalga obuna bo'lib qo'ying, yangi promptlar shu yerda chiqadi.",
  "slot": ""
 }

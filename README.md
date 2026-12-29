@@ -21,6 +21,6 @@ Instagram (@si.shoolimxonov) uchun Reels studiyasi, joylash navbati va bot kodi.
 - Birinchi kadr bo'sh emas: ilgak matni 0-soniyadan ko'rinadi. Muhim matn 230–1480 px oralig'ida.
 - Bitta Reels = bitta sodda usul. 20–28 soniya, ssenariy 380 belgigacha, kundalik o'zbekcha.
 - Ekranda "AI" emas "SI" yoziladi, ovozda "sun'iy intellekt". Promptlar inglizcha qoladi.
-- Va'da qilingan narsa DM'ning o'zida bo'lsin (`post.json` → `dm`, `{link}` va `{kanal}` bilan, jami 1000 baytgacha).
+- Va'da qilingan narsa kanal postida bo'ladi: `reels/<id>/telegram.md` ga tayyor post yoziladi, egasi uni t.me/shoolimxonovSI ga joylaydi va post linkini paneldagi "DM linki" ga qo'yadi. DM matnida `{link}` bo'lishi shart, jami 1000 baytgacha.
 - Boshqalarning ssenariysi, kadri yoki personaji ko'chirilmaydi. Raqam va faktlar tekshirilgan bo'lsin.
 - Ko'pi bilan 5 ta heshteg. Bepul ElevenLabs tarifida caption oxirida "Ovoz: elevenlabs.io".
