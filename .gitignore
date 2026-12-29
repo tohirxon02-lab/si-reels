@@ -1,0 +1,6 @@
+reels/*/*.mp4
+reels/*/*.wav
+reels/*/voice.mp3
+reels/*/s*.jpg
+node_modules
+reels/*/timing.js
