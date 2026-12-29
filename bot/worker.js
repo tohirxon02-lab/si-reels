@@ -815,7 +815,7 @@ button.p{background:var(--acc);border-color:var(--acc);color:#fff}button:disable
 summary{cursor:pointer;color:var(--mut);font-size:14px;padding:4px 0}details>div{display:grid;gap:12px;padding-top:10px}
 a{color:#8fb4ff}
 .log{display:grid;gap:10px}.log div{border-top:1px solid var(--line);padding-top:10px;font-size:14px;overflow-wrap:anywhere}.log div:first-child{border:0;padding:0}
-.post{border-top:1px solid var(--line);padding-top:14px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px}.post:first-child{border:0;padding-top:0}
+[hidden]{display:none!important}.post{border-top:1px solid var(--line);padding-top:14px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px}.post:first-child{border:0;padding-top:0}
 .post video{width:100%;aspect-ratio:9/16;border-radius:12px;background:#000;display:block}.post .b{display:grid;gap:10px;min-width:0;align-content:start}
 .tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:8px 10px;text-align:right;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
 th{color:var(--mut);font-weight:600;border:0;font-size:13px}th:first-child,td:first-child{text-align:left;white-space:normal;min-width:150px;padding-left:0}
